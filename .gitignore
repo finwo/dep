@@ -2,3 +2,4 @@
 *.o
 /dep
 /license.c
+/.version

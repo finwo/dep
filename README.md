@@ -9,24 +9,22 @@ Summary
 ```
 Usage: dep [global options] <command> [command options]
 
+
 Global options:
-  n/a
+    -h, --help        Show this help message and exit
+    -V, --version     Show version information and exit
 
 Commands:
-  a(dd)           Add a new dependency to the project
-  i(nstall)       Install all the project's dependencies
-  init            Initialize a new project with a .dep file
-  license         Show license information
-  r(epo(sitory))  Repository management
-  help [topic]    Show this help or the top-level info about a command
-
-Help topics:
-  global          This help text
-  add             More detailed explanation on the add command
-  install         More detailed explanation on the install command
-  init            More detailed explanation on the init command
-  repository      More detailed explanation on the repository command
+    v(ersion)         Show version information
+    help [command]    Show this help or the top-level info about a command
+    r(epo(sitory))    Repository management
+    license           Show license information
+    i(nstall)         Install all the project's dependencies
+    init              Initialize a new project with a .dep file
+    a(dd)             Add a new dependency to the project
 ```
+
+Run `dep help <command>` for the details on a single command.
 
 Installation
 ------------

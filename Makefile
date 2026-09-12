@@ -5,6 +5,8 @@ FIND=$(shell which gfind find | head -1)
 UNAME_S:=$(shell uname -s)
 UNAME_M:=$(shell uname -m)
 
+VERSION?=0.1.0
+
 SRC:=
 INCLUDES:=
 CFLAGS:=
@@ -55,9 +57,13 @@ OBJ:=$(OBJ:.cc=.o)
 OBJ+=$(LICENSE_OBJ)
 
 CFLAGS+=${INCLUDES}
+CFLAGS+=-DDEP_VERSION=\"$(VERSION)\"
 
 .PHONY: default
 default: dep
+
+.PHONY: FORCE
+FORCE:
 
 license.o: LICENSE.md
 	$(OBJCOPY) --input binary --output $(ARCH_TARGET) --binary-architecture $(ARCH_BIN) $< $@
@@ -107,6 +113,14 @@ lib/tidwall/json.c:
 .c.o:
 	${CC} $< ${CFLAGS} -c -o $@
 
+# Tracks the version we last built with, only rewritten when it actually
+# changes, so overriding VERSION on the command line rebuilds what it should
+.version: FORCE
+	@echo '$(VERSION)' | cmp -s - $@ || echo '$(VERSION)' > $@
+
+# Bakes in DEP_VERSION, so it must follow changes to VERSION
+src/command/version/main.o: .version
+
 dep: $(LIBS) $(OBJ)
 	${CC} ${OBJ} ${CFLAGS} ${LDFLAGS} -o dep
 	strip -u -r dep 2>/dev/null || true
@@ -117,7 +131,7 @@ install: dep
 
 .PHONY: clean
 clean:
-	rm -f $(OBJ)
+	rm -f $(OBJ) .version
 
 .PHONY: format
 format:

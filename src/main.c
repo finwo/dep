@@ -2,55 +2,27 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cofyc/argparse.h"
 #include "command/command.h"
+#include "common/usage.h"
 #include "erkkah/naett.h"
 #include "rxi/microtar.h"
 
-#define ARRAY_SIZE(x) (sizeof(x) / sizeof(x[0]))
-
 struct cmd_struct *commands = NULL;
 
-static void print_global_usage(void) {
-  printf("Usage: dep [global options] <command> [command options]\n");
-  printf("\n");
-  printf("Global options:\n");
-  printf("  n/a\n");
-  printf("\n");
-  printf("Commands:\n");
-
-  struct cmd_struct *cmd = commands;
-  while (cmd) {
-    printf("  %-16s %s\n", cmd->display ? cmd->display : cmd->name[0], cmd->description ? cmd->description : "");
-    cmd = cmd->next;
-  }
-
-  printf("\n");
-  printf("Help topics:\n");
-  printf("  global          This help text\n");
-
-  cmd = commands;
-  while (cmd) {
-    printf("  %-16s More detailed explanation on the %s command\n", cmd->name[0], cmd->name[0]);
-    cmd = cmd->next;
-  }
-}
-
-static const char *const usages[] = {
-    "dep [global options] <command> [command options]",
-    NULL,
-};
-
 int main(int argc, const char **argv) {
-  struct argparse        argparse;
-  struct argparse_option options[] = {
-      OPT_HELP(),
-      OPT_END(),
-  };
-  argparse_init(&argparse, options, usages, ARGPARSE_STOP_AT_NON_OPTION);
-  argc = argparse_parse(&argparse, argc, argv);
+  int show_version = 0;
+
+  argc = dep_global_options(argc, argv, &show_version);
+
+  /* --version is nothing but another way of calling the version command */
+  if (show_version) {
+    static const char *version_argv[] = {"version", NULL};
+    argv                              = version_argv;
+    argc                              = 1;
+  }
+
   if (argc < 1) {
-    print_global_usage();
+    dep_print_global_usage();
     return 0;
   }
 
