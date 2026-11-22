@@ -1,6 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -27,8 +28,51 @@
 
 /* Forward declarations */
 static int install_dependency(const char *name, const char *spec);
+static int install_dependency_inner(const char *name, const char *spec);
 static int process_dep_config_mk(const char *name, FILE *dst_config);
 static int process_dep_for_config(const char *name, FILE *dst_config);
+
+/* Install-phase in-progress stack (circular .dep guard, Pass 1) */
+static char **install_stack          = NULL;
+static int    install_stack_count    = 0;
+static int    install_stack_capacity = 0;
+
+static int install_stack_is_active(const char *name) {
+  for (int i = 0; i < install_stack_count; i++) {
+    if (strcmp(install_stack[i], name) == 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static int install_stack_push(const char *name) {
+  if (install_stack_count >= install_stack_capacity) {
+    int    new_capacity = install_stack_capacity == 0 ? 16 : install_stack_capacity * 2;
+    char **new_stack    = realloc(install_stack, new_capacity * sizeof(char *));
+    if (!new_stack) {
+      fprintf(stderr, "Error: failed to allocate memory for install stack\n");
+      return -1;
+    }
+    install_stack          = new_stack;
+    install_stack_capacity = new_capacity;
+  }
+
+  install_stack[install_stack_count] = strdup(name);
+  if (!install_stack[install_stack_count]) {
+    fprintf(stderr, "Error: failed to allocate memory for install stack name\n");
+    return -1;
+  }
+  install_stack_count++;
+  return 0;
+}
+
+static void install_stack_pop(void) {
+  if (install_stack_count > 0) {
+    install_stack_count--;
+    free(install_stack[install_stack_count]);
+  }
+}
 
 /* Config-phase visited dependency tracking (used only in Pass 2) */
 static char **config_visited_deps          = NULL;
@@ -103,6 +147,75 @@ static int mkdir_recursive(const char *path) {
     }
   }
   return mkdir(tmp, 0755);
+}
+
+static int remove_recursive(const char *path) {
+  DIR *dir = opendir(path);
+  if (dir) {
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+      if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
+        continue;
+      }
+
+      char child[PATH_MAX];
+      snprintf(child, sizeof(child), "%s/%s", path, entry->d_name);
+
+      struct stat st;
+      if (lstat(child, &st) == 0 && S_ISDIR(st.st_mode)) {
+        if (remove_recursive(child) != 0) {
+          closedir(dir);
+          return -1;
+        }
+      } else {
+        if (unlink(child) != 0) {
+          closedir(dir);
+          return -1;
+        }
+      }
+    }
+    closedir(dir);
+  }
+
+  if (rmdir(path) != 0) {
+    return -1;
+  }
+  return 0;
+}
+
+static void installed_marker_path(const char *name, char *out, size_t outsz) {
+  snprintf(out, outsz, "lib/.dep/installed/%s", name);
+}
+
+static int dep_is_installed(const char *name) {
+  char marker[PATH_MAX];
+  installed_marker_path(name, marker, sizeof(marker));
+  struct stat st;
+  return stat(marker, &st) == 0;
+}
+
+static int mark_installed(const char *name) {
+  char marker[PATH_MAX];
+  installed_marker_path(name, marker, sizeof(marker));
+
+  char marker_dir[PATH_MAX];
+  snprintf(marker_dir, sizeof(marker_dir), "%s", marker);
+  char *last_slash = strrchr(marker_dir, '/');
+  if (last_slash) {
+    *last_slash = '\0';
+    if (mkdir_recursive(marker_dir) != 0 && !dir_exists(marker_dir)) {
+      fprintf(stderr, "Error: failed to create %s\n", marker_dir);
+      return -1;
+    }
+  }
+
+  FILE *f = fopen(marker, "w");
+  if (!f) {
+    fprintf(stderr, "Error: failed to create install marker for %s\n", name);
+    return -1;
+  }
+  fclose(f);
+  return 0;
 }
 
 static char *trim_whitespace(char *str) {
@@ -282,7 +395,10 @@ static int process_dep_file_in_dir(const char *dep_dir) {
 
     if (strlen(name) == 0) continue;
 
-    install_dependency(name, spec);
+    if (install_dependency(name, spec) != 0) {
+      fclose(f);
+      return -1;
+    }
   }
 
   fclose(f);
@@ -454,12 +570,19 @@ static int process_dep_config_mk(const char *name, FILE *dst_config) {
   return 0;
 }
 
-static int install_dependency(const char *name, const char *spec) {
+static int install_dependency_inner(const char *name, const char *spec) {
   char lib_path[PATH_MAX];
   snprintf(lib_path, sizeof(lib_path), "lib/%s", name);
 
   if (dir_exists(lib_path)) {
-    return 0;
+    if (dep_is_installed(name)) {
+      return 0;
+    }
+    fprintf(stderr, "Warning: removing incomplete install of %s\n", name);
+    if (remove_recursive(lib_path) != 0) {
+      fprintf(stderr, "Error: failed to remove incomplete install of %s\n", name);
+      return -1;
+    }
   }
 
   char *url = spec_to_url(name, spec);
@@ -470,18 +593,23 @@ static int install_dependency(const char *name, const char *spec) {
 
   printf("Installing %s from %s\n", name, url);
 
-  mkdir_recursive(lib_path);
+  if (mkdir_recursive(lib_path) != 0 && !dir_exists(lib_path)) {
+    fprintf(stderr, "Error: failed to create %s\n", lib_path);
+    free(url);
+    return -1;
+  }
+
+  int rc = 0;
 
   if (download_and_extract(url, lib_path) != 0) {
     fprintf(stderr, "Error: failed to install %s\n", name);
-    free(url);
-    return -1;
+    rc = -1;
   }
   free(url);
 
   // Process .dep.chain recursively
   char dep_chain_path[PATH_MAX];
-  while (1) {
+  while (rc == 0) {
     snprintf(dep_chain_path, sizeof(dep_chain_path), "%s/.dep.chain", lib_path);
 
     FILE *chain_file = fopen(dep_chain_path, "r");
@@ -493,7 +621,8 @@ static int install_dependency(const char *name, const char *spec) {
     if (!fgets(chain_spec, sizeof(chain_spec), chain_file)) {
       fclose(chain_file);
       fprintf(stderr, "Error: failed to read .dep.chain\n");
-      return -1;
+      rc = -1;
+      break;
     }
     fclose(chain_file);
 
@@ -512,37 +641,68 @@ static int install_dependency(const char *name, const char *spec) {
     char *overlay_url = spec_to_url(name, trimmed);
     if (!overlay_url) {
       fprintf(stderr, "Error: failed to resolve chained spec '%s'\n", trimmed);
-      return -1;
+      rc = -1;
+      break;
     }
 
     printf("Overlaying %s from %s\n", name, overlay_url);
     if (download_and_extract(overlay_url, lib_path) != 0) {
       fprintf(stderr, "Error: failed to overlay chained dependency\n");
       free(overlay_url);
-      return -1;
+      rc = -1;
+      break;
     }
     free(overlay_url);
   }
 
   // Process .dep file in the dependency's directory
-  if (process_dep_file_in_dir(lib_path) != 0) {
-    fprintf(stderr, "Warning: failed to process .dep file for %s\n", name);
+  if (rc == 0 && process_dep_file_in_dir(lib_path) != 0) {
+    fprintf(stderr, "Error: failed to install sub-dependencies of %s\n", name);
+    rc = -1;
   }
 
   // Execute postinstall hook if present
-  if (execute_postinstall_hook(lib_path) != 0) {
+  if (rc == 0 && execute_postinstall_hook(lib_path) != 0) {
     fprintf(stderr, "Error: postinstall hook failed for %s\n", name);
-    return -1;
+    rc = -1;
   }
 
-  // Handle .dep.export file
-  if (process_dep_export_file(lib_path, name) != 0) {
-    fprintf(stderr, "Warning: failed to process .dep.export file for %s\n", name);
+  if (rc == 0) {
+    // Handle .dep.export file
+    if (process_dep_export_file(lib_path, name) != 0) {
+      fprintf(stderr, "Warning: failed to process .dep.export file for %s\n", name);
+    }
+    if (mark_installed(name) != 0) {
+      rc = -1;
+    }
+  }
+
+  if (rc != 0) {
+    if (remove_recursive(lib_path) != 0) {
+      fprintf(stderr, "Warning: failed to remove incomplete install of %s\n", name);
+    }
+    return rc;
   }
 
   printf("Installed %s\n", name);
 
   return 0;
+}
+
+static int install_dependency(const char *name, const char *spec) {
+  if (install_stack_is_active(name)) {
+    fprintf(stderr, "Warning: circular dependency through %s, skipping\n", name);
+    return 0;
+  }
+
+  if (install_stack_push(name) != 0) {
+    return -1;
+  }
+
+  int rc = install_dependency_inner(name, spec);
+
+  install_stack_pop();
+  return rc;
 }
 
 static int process_dep_for_config(const char *name, FILE *dst_config) {

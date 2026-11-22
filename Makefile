@@ -49,8 +49,8 @@ LDFLAGS+=-lcurl -lpthread
 LIBS+=lib/rxi/microtar
 SRC+=lib/rxi/microtar/src/microtar.c
 
-LIBS+=lib/tidwall/json.c
-SRC+=lib/tidwall/json.c/json.c
+LIBS+=lib/tidwall/json
+SRC+=lib/tidwall/json/json.c
 
 OBJ:=$(SRC:.c=.o)
 OBJ:=$(OBJ:.cc=.o)
@@ -74,41 +74,8 @@ license.c: LICENSE.md
 	(echo "const unsigned char * const _binary_LICENSE_md_start = _license_md_data;" >> license.c)
 	(echo "const unsigned char * const _binary_LICENSE_md_end = _license_md_end;" >> license.c)
 
-lib/cofyc/argparse:
-	mkdir -p lib/cofyc/argparse
-	curl -sL https://github.com/cofyc/argparse/archive/refs/heads/master.tar.gz | tar xzv --strip-components=1 -C lib/cofyc/argparse
-	mkdir -p lib/.dep/include/cofyc
-	ln -s ../../../cofyc/argparse/argparse.h lib/.dep/include/cofyc/argparse.h
-
-lib/cozis/tinytemplate:
-	mkdir -p lib/cozis/tinytemplate
-	curl -sL https://github.com/cozis/tinytemplate/archive/refs/heads/main.tar.gz | tar xzv --strip-components=1 -C lib/cozis/tinytemplate
-	mkdir -p lib/.dep/include/cozis
-	ln -s ../../../cozis/tinytemplate/src/tinytemplate.h lib/.dep/include/cozis/tinytemplate.h
-
-lib/emmanuel-marty/em_inflate:
-	mkdir -p lib/emmanuel-marty/em_inflate
-	curl -sL https://github.com/emmanuel-marty/em_inflate/archive/refs/heads/master.tar.gz | tar xzv --strip-components=1 -C lib/emmanuel-marty/em_inflate
-	mkdir -p lib/.dep/include/emmanuel-marty
-	ln -s ../../../emmanuel-marty/em_inflate/lib/em_inflate.h lib/.dep/include/emmanuel-marty/em_inflate.h
-
-lib/erkkah/naett:
-	mkdir -p lib/erkkah/naett
-	curl -sL https://github.com/erkkah/naett/archive/refs/heads/main.tar.gz | tar xzv --strip-components=1 -C lib/erkkah/naett
-	mkdir -p lib/.dep/include/erkkah
-	ln -s ../../../erkkah/naett/naett.h lib/.dep/include/erkkah/naett.h
-
-lib/rxi/microtar:
-	mkdir -p lib/rxi/microtar
-	curl -sL https://github.com/rxi/microtar/archive/refs/heads/master.tar.gz | tar xzv --strip-components=1 -C lib/rxi/microtar
-	mkdir -p lib/.dep/include/rxi
-	ln -s ../../../rxi/microtar/src/microtar.h lib/.dep/include/rxi/microtar.h
-
-lib/tidwall/json.c:
-	mkdir -p lib/tidwall/json.c
-	curl -sL https://github.com/tidwall/json.c/archive/refs/heads/main.tar.gz | tar xzv --strip-components=1 -C lib/tidwall/json.c
-	mkdir -p lib/.dep/include/tidwall
-	ln -s ../../../tidwall/json.c/json.h lib/.dep/include/tidwall/json.h
+$(LIBS): .dep
+	./bootstrap.sh
 
 .c.o:
 	${CC} $< ${CFLAGS} -c -o $@

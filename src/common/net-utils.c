@@ -200,6 +200,7 @@ int download_and_extract(const char *url, const char *dest_dir) {
 
   char first_component[256]  = {0};
   int  first_component_found = 0;
+  int  extract_err           = 0;
 
   while (1) {
     mtar_header_t h;
@@ -207,6 +208,7 @@ int download_and_extract(const char *url, const char *dest_dir) {
     if (err == MTAR_ENULLRECORD) break;
     if (err != MTAR_ESUCCESS) {
       fprintf(stderr, "Error reading tar header: %s\n", mtar_strerror(err));
+      extract_err = 1;
       break;
     }
 
@@ -267,17 +269,20 @@ int download_and_extract(const char *url, const char *dest_dir) {
         int      read_err = mtar_read_data(&tar, buf, to_read);
         if (read_err != MTAR_ESUCCESS) {
           fprintf(stderr, "Error reading tar data\n");
+          extract_err = 1;
           break;
         }
         fwrite(buf, 1, to_read, f);
         remaining -= to_read;
       }
       fclose(f);
+
+      if (extract_err) break;
     }
 
     mtar_next(&tar);
   }
 
   free(tar_data);
-  return 0;
+  return extract_err ? -1 : 0;
 }
