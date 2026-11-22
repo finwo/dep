@@ -3,3 +3,4 @@
 /dep
 /license.c
 /.version
+*.dSYM
