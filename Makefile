@@ -5,7 +5,7 @@ FIND=$(shell which gfind find | head -1)
 UNAME_S:=$(shell uname -s)
 UNAME_M:=$(shell uname -m)
 
-VERSION?=0.1.0
+VERSION?=0.1.1
 
 SRC:=
 INCLUDES:=
