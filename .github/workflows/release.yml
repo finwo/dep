@@ -17,13 +17,13 @@ jobs:
           - runs-on: ubuntu-24.04-arm
             os: linux
             arch: arm64
-          - runs-on: macos-14
+          - runs-on: macos-15
             os: macos
             arch: arm64
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set artifact name
         id: artifact
@@ -48,7 +48,7 @@ jobs:
           mv dep ${{ steps.artifact.outputs.name }}
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: ${{ steps.artifact.outputs.name }}
@@ -61,7 +61,7 @@ jobs:
 
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           path: artifacts
 
