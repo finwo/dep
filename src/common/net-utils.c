@@ -277,6 +277,11 @@ int download_and_extract(const char *url, const char *dest_dir) {
       }
       fclose(f);
 
+      // Preserve the file mode from the tar header (fopen() would apply umask)
+      if (chmod(full_path, (mode_t)(h.mode & 07777)) != 0) {
+        fprintf(stderr, "Warning: failed to set mode on %s\n", full_path);
+      }
+
       if (extract_err) break;
     }
 
