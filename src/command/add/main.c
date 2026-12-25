@@ -345,14 +345,14 @@ static int cmd_add(int argc, const char **argv) {
     return cmd_help(2, help_argv);
   }
 
-  if (argc < 1) {
+  if (argc < 2) {
     fprintf(stderr, "Error: add requires <name> [version]\n");
     fprintf(stderr, "Usage: dep add <name> [version]\n");
     return 1;
   }
 
-  const char *name    = argv[0];
-  const char *version = (argc > 1) ? argv[1] : NULL;
+  const char *name    = argv[1];
+  const char *version = (argc > 2) ? argv[2] : NULL;
 
   if (version && is_url(version)) {
     printf("Adding %s as direct URL: %s\n", name, version);

@@ -24,7 +24,7 @@ static int cmd_repository(int argc, const char **argv) {
   }
 
   // If no subcommand provided, show available subcommands
-  if (argc < 1) {
+  if (argc < 2) {
     printf("Available subcommands:\n");
     printf("  list          List the names of the repositories\n");
     printf("  add           Add a repository: add <name> <url>\n");
@@ -34,16 +34,16 @@ static int cmd_repository(int argc, const char **argv) {
   }
 
   // Dispatch to the appropriate subcommand handler
-  if (!strcmp(argv[0], "list")) {
-    return cmd_repository_list(argc - 1, argv + 1);
-  } else if (!strcmp(argv[0], "add")) {
-    return cmd_repository_add(argc - 1, argv + 1);
-  } else if (!strcmp(argv[0], "remove")) {
-    return cmd_repository_remove(argc - 1, argv + 1);
-  } else if (!strcmp(argv[0], "clean-cache")) {
-    return cmd_repository_clean_cache(argc - 1, argv + 1);
+  if (!strcmp(argv[1], "list")) {
+    return cmd_repository_list(argc - 2, argv + 2);
+  } else if (!strcmp(argv[1], "add")) {
+    return cmd_repository_add(argc - 2, argv + 2);
+  } else if (!strcmp(argv[1], "remove")) {
+    return cmd_repository_remove(argc - 2, argv + 2);
+  } else if (!strcmp(argv[1], "clean-cache")) {
+    return cmd_repository_clean_cache(argc - 2, argv + 2);
   } else {
-    fprintf(stderr, "Error: unknown subcommand '%s'\n", argv[0]);
+    fprintf(stderr, "Error: unknown subcommand '%s'\n", argv[1]);
     return 1;
   }
 }
