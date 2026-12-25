@@ -5,7 +5,16 @@
 #include "command/command.h"
 #include "common/usage.h"
 
-static int cmd_help(int argc, const char **argv) {
+int cmd_help(int argc, const char **argv) {
+  struct dep_command_options options     = {0};
+  const char                *help_argv[] = {"help", "help", NULL};
+  argc                                   = dep_command_options(argc, argv, &options);
+  if (options.show_help) {
+    help_argv[1] = (argc > 1) ? argv[1] : "help";
+    argv         = help_argv;
+    argc         = 2;
+  }
+
   if (argc < 1) {
     dep_print_global_usage();
     return 0;

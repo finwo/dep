@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "cofyc/argparse.h"
 #include "command/command.h"
@@ -62,6 +63,24 @@ int dep_global_options(int argc, const char **argv, int *show_version) {
 
   if (show_version) {
     *show_version = opt_version;
+  }
+
+  return argc;
+}
+
+int dep_command_options(int argc, const char **argv, struct dep_command_options *options) {
+  if (!options) {
+    return argc;
+  }
+
+  *options = (struct dep_command_options){0};
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
+      options->show_help = 1;
+      memmove(&argv[i], &argv[i + 1], (argc - i) * sizeof(*argv));
+      argc--;
+      i--;
+    }
   }
 
   return argc;

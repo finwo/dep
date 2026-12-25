@@ -2,10 +2,15 @@
 #include <stdlib.h>
 
 #include "command/command.h"
+#include "common/usage.h"
 
 static int cmd_version(int argc, const char **argv) {
-  (void)argc;
-  (void)argv;
+  struct dep_command_options options = {0};
+  argc                               = dep_command_options(argc, argv, &options);
+  if (options.show_help) {
+    const char *help_argv[] = {"help", "version", NULL};
+    return cmd_help(2, help_argv);
+  }
   printf("%s\n", DEP_VERSION);
   return 0;
 }

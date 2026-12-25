@@ -2,11 +2,16 @@
 #include <stdlib.h>
 
 #include "command/command.h"
+#include "common/usage.h"
 #include "license.h"
 
 int cmd_license(int argc, const char **argv) {
-  (void)argc;
-  (void)argv;
+  struct dep_command_options options = {0};
+  argc                               = dep_command_options(argc, argv, &options);
+  if (options.show_help) {
+    const char *help_argv[] = {"help", "license", NULL};
+    return cmd_help(2, help_argv);
+  }
   const unsigned char *start = _binary_LICENSE_md_start;
   const unsigned char *end   = _binary_LICENSE_md_end;
   size_t               len   = end - start;

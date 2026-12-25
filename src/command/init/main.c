@@ -5,8 +5,16 @@
 #include <unistd.h>
 
 #include "command/command.h"
+#include "common/usage.h"
 
 static int cmd_init(int argc, const char **argv) {
+  struct dep_command_options options = {0};
+  argc                               = dep_command_options(argc, argv, &options);
+  if (options.show_help) {
+    const char *help_argv[] = {"help", "init", NULL};
+    return cmd_help(2, help_argv);
+  }
+
   const char *target_dir = ".";
   if (argc >= 2) {
     target_dir = argv[1];

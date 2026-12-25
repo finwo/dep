@@ -7,27 +7,21 @@
 #include <unistd.h>
 
 #include "../command.h"
-#include "cofyc/argparse.h"
 #include "common/fs-utils.h"
+#include "common/usage.h"
 
 static int cmd_repository_list(int argc, const char **argv);
 static int cmd_repository_add(int argc, const char **argv);
 static int cmd_repository_remove(int argc, const char **argv);
 static int cmd_repository_clean_cache(int argc, const char **argv);
 
-static const char *const usages[] = {
-    "repository <subcommand> [options]",
-    NULL,
-};
-
 static int cmd_repository(int argc, const char **argv) {
-  struct argparse_option options[] = {
-      OPT_HELP(),
-      OPT_END(),
-  };
-  struct argparse argparse;
-  argparse_init(&argparse, options, usages, 0);
-  argc = argparse_parse(&argparse, argc, argv);
+  struct dep_command_options options = {0};
+  argc                               = dep_command_options(argc, argv, &options);
+  if (options.show_help) {
+    const char *help_argv[] = {"help", "repository", NULL};
+    return cmd_help(2, help_argv);
+  }
 
   // If no subcommand provided, show available subcommands
   if (argc < 1) {

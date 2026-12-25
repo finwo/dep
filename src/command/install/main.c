@@ -21,6 +21,7 @@
 #include "command/command.h"
 #include "common/github-utils.h"
 #include "common/net-utils.h"
+#include "common/usage.h"
 #include "cozis/tinytemplate.h"
 #include "emmanuel-marty/em_inflate.h"
 #include "erkkah/naett.h"
@@ -828,8 +829,12 @@ static int rebuild_config_mk(void) {
 }
 
 static int cmd_install(int argc, const char **argv) {
-  (void)argc;
-  (void)argv;
+  struct dep_command_options options = {0};
+  argc                               = dep_command_options(argc, argv, &options);
+  if (options.show_help) {
+    const char *help_argv[] = {"help", "install", NULL};
+    return cmd_help(2, help_argv);
+  }
 
   const char *dep_path = ".dep";
   FILE       *f        = fopen(dep_path, "r");

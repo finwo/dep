@@ -8,3 +8,5 @@ struct cmd_struct {
 };
 
 extern struct cmd_struct *commands;
+
+int cmd_help(int argc, const char **argv);

@@ -7,11 +7,11 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "cofyc/argparse.h"
 #include "command/command.h"
 #include "common/fs-utils.h"
 #include "common/github-utils.h"
 #include "common/net-utils.h"
+#include "common/usage.h"
 
 #define CACHE_MAX_AGE_SECONDS (7 * 24 * 60 * 60)
 
@@ -338,14 +338,12 @@ static int add_from_github(const char *name, const char *requested_version) {
 }
 
 static int cmd_add(int argc, const char **argv) {
-  struct argparse_option options[] = {
-      OPT_HELP(),
-      OPT_END(),
-  };
-
-  struct argparse argparse;
-  argparse_init(&argparse, options, NULL, 0);
-  argc = argparse_parse(&argparse, argc, argv);
+  struct dep_command_options options = {0};
+  argc                               = dep_command_options(argc, argv, &options);
+  if (options.show_help) {
+    const char *help_argv[] = {"help", "add", NULL};
+    return cmd_help(2, help_argv);
+  }
 
   if (argc < 1) {
     fprintf(stderr, "Error: add requires <name> [version]\n");
